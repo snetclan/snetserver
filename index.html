@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <style>
+        body { background-color: #0c0c0c; color: #ffffff; font-family: Verdana, Arial, sans-serif; margin: 0; padding: 0; text-align: center; overflow: hidden; }
+        .header-bar { background-color: #4a5942; padding: 15px; border-bottom: 3px solid #eeae00; margin-bottom: 10px; }
+        .winner-title { font-size: 10px; letter-spacing: 2px; color: #ffffff; text-transform: uppercase; margin-bottom: 5px; }
+        .winner-name { color: #eeae00; font-size: 28px; font-weight: bold; text-shadow: 2px 2px 2px #000; }
+        
+        .knifed-box { background: #441111; border-left: 5px solid #ff0000; padding: 12px; margin: 10px auto; width: 90%; display: none; }
+        .knifed-text { font-size: 14px; color: #ffffff; }
+        .knifed-highlight { color: #ff0000; font-size: 18px; font-weight: bold; }
+
+        .table-container { width: 92%; margin: 10px auto; border: 1px solid #444; background: #1a1a1a; }
+        .table-header { background: #333; color: #eeae00; padding: 6px; font-size: 11px; font-weight: bold; text-align: left; text-transform: uppercase; border-bottom: 1px solid #444; }
+        
+        table { width: 100%; border-collapse: collapse; }
+        td { padding: 6px; border: 1px solid #333; font-size: 12px; }
+        
+        .footer { font-size: 9px; color: #444; margin-top: 10px; text-transform: uppercase; }
+        .loading { padding: 20px; color: #666; font-style: italic; }
+    </style>
+</head>
+<body>
+
+    <div class="header-bar">
+        <div class="winner-title">Match Winner</div>
+        <div id="winnerName" class="winner-name">...</div>
+    </div>
+
+    <div id="humiliation" class="knifed-box">
+        <div class="knifed-text">
+            <span id="loserName" style="text-decoration: line-through;"></span> 
+            <span style="color: #ffcccc;">got</span> 
+            <span class="knifed-highlight">KNIFED!</span>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <div class="table-header">Monthly GunGame Winners</div>
+        <table id="top5Table">
+            <tr><td class="loading">Fetching rankings...</td></tr>
+        </table>
+    </div>
+
+    <div class="footer">Visit www.snetclan.com for full achievements</div>
+
+    <script type="text/javascript">
+        // 1. YOUR WORKER URL (Ensure it has CORS enabled)
+        var WORKER_URL = 'https://your-worker.your-subdomain.workers.dev';
+
+        // 2. Old-school Helper to get URL Parameters
+        function getQueryParam(name) {
+            var search = window.location.search.substring(1);
+            var params = search.split('&');
+            for (var i = 0; i < params.length; i++) {
+                var pair = params[i].split('=');
+                if (decodeURIComponent(pair[0]) === name) {
+                    return decodeURIComponent(pair[1].replace(/\+/g, ' '));
+                }
+            }
+            return null;
+        }
+
+        // 3. Set Winner and Loser from URL immediately
+        var winner = getQueryParam('name') || "Player";
+        var loser = getQueryParam('loser');
+
+        document.getElementById('winnerName').innerHTML = winner;
+
+        if (loser && loser !== "No One" && loser !== "0") {
+            document.getElementById('loserName').innerHTML = loser;
+            document.getElementById('humiliation').style.display = 'block';
+        }
+
+        // 4. Fetch Stats using XMLHttpRequest (Compatible with very old browsers)
+        function loadStats() {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', WORKER_URL, true);
+            
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState === 4) {
+                    if (xhr.status === 200) {
+                        try {
+                            var data = JSON.parse(xhr.responseText);
+                            renderTable(data.players);
+                        } catch (e) {
+                            document.getElementById('top5Table').innerHTML = '<tr><td class="loading">Data error</td></tr>';
+                        }
+                    } else {
+                        document.getElementById('top5Table').innerHTML = '<tr><td class="loading">Stats unavailable</td></tr>';
+                    }
+                }
+            };
+            xhr.send();
+        }
+
+        // 5. Render the table manually (Avoiding modern .map or .join for stability)
+        function renderTable(players) {
+            // Sort by ggWins descending
+            players.sort(function(a, b) {
+                return b.ggWins - a.ggWins;
+            });
+
+            var top5 = players.slice(0, 5);
+            var tableBody = '';
+
+            for (var i = 0; i < top5.length; i++) {
+                var p = top5[i];
+                var rowColor = (i === 0) ? "#3a4533" : "#1a1a1a";
+                var rankColor = (i === 0) ? "#eeae00" : "#ffffff";
+
+                tableBody += '<tr style="background-color:' + rowColor + ';">' +
+                    '<td style="color:#eeae00; font-weight:bold; width:30px;">#' + (i + 1) + '</td>' +
+                    '<td style="text-align:left; color:' + rankColor + ';">' + escapeHtml(p.name) + '</td>' +
+                    '<td style="text-align:right; color:#00ff00; font-weight:bold;">' + p.ggWins + ' Wins</td>' +
+                '</tr>';
+            }
+
+            document.getElementById('top5Table').innerHTML = tableBody;
+        }
+
+        // 6. Simple HTML Escape helper
+        function escapeHtml(text) {
+            var map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+            return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+        }
+
+        // Run fetch
+        loadStats();
+    </script>
+</body>
+</html>
